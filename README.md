@@ -1,103 +1,60 @@
-# 🚀 DevPulse — GitHub Trending Dashboard
+# DevPulse
 
-<div align="center">
+Ranks popular GitHub projects by the average number of stars they gain per day, so newer projects that are growing fast are not hidden behind older ones with bigger totals.
 
-[![Live on Vercel](https://img.shields.io/badge/▲%20Live%20Demo-Visit%20Site-black?style=for-the-badge&logo=vercel)](https://project-wap.vercel.app)
-[![GitHub Stars](https://img.shields.io/github/stars/sps-exe/dev-resource-dashboard?style=for-the-badge&logo=github)](https://github.com/sps-exe/dev-resource-dashboard/stargazers)
-[![Security Headers](https://img.shields.io/badge/Security-A%2B%20Headers-brightgreen?style=for-the-badge&logo=shield)](https://securityheaders.com/?q=project-wap.vercel.app)
-[![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero-blue?style=for-the-badge)](https://github.com/sps-exe/dev-resource-dashboard)
+**Try it: https://sps-exe.github.io/dev-resource-dashboard/** (no account or key needed)
 
-**Track trending GitHub repositories in real-time. Built with zero dependencies.**
+![The DevPulse home page, with the three projects that gain the most stars per day in the first row](docs/app.webp)
 
-[**→ Open DevPulse**](https://project-wap.vercel.app)
+*Real GitHub data from 23 December 2026.*
 
-</div>
+## Why
 
----
+Sorting GitHub by total stars favours projects that have been around for years. Dividing the total by the project's age gives a different and more current picture.
 
-## ✨ Features
+## What it does
 
-| Feature | Description |
-|---|---|
-| 🔥 **Trending by Star Velocity** | Top repos sorted by stars/hour — not just total stars |
-| 🏆 **Podium View** | Gold/Silver/Bronze spotlight for the top 3 rising repos |
-| 🗂️ **Category Browser** | Filter repos by domain: AI, Web, Mobile, Gaming, DevTools & more |
-| ❤️ **Favorites** | Bookmark repos to `localStorage` — persists across sessions |
-| 🔍 **Live Search** | Instant client-side search with language filters |
-| 📋 **Grid / List Mode** | Toggle between card grid and compact list view |
-| 🌙 **Dark / Light Theme** | Dark-first design; theme saved to `localStorage` |
-| 📱 **Fully Responsive** | Mobile-optimized with bottom-sheet modal on small screens |
-| 🔐 **Security Hardened** | CSP, HSTS, X-Frame-Options, URL validation, rate-limit handling |
+- Shows the top 30 projects by stars per day, total stars or latest update
+- Lists the most-starred projects for eight GitHub topics: AI, gaming, design, data, security, finance, maps and music
+- Searches everything loaded so far by name, owner, description or language
+- Saves favorites in your browser, with no sign-up
+- Has a dark and a light theme, and works on phones and with a keyboard
 
----
+## How it works
 
-## 🖥️ Live Demo
+1. The browser asks the [GitHub search API](https://docs.github.com/en/rest/search/search#search-repositories) for two lists of projects with more than 50,000 stars: the 100 most starred of all time, and the 100 most starred created in the past year.
+2. The lists are joined and repeats are removed.
+3. Each project's total stars are divided by the days since it was created. The 30 highest are shown.
 
-> **[https://project-wap.vercel.app](https://project-wap.vercel.app)**
+There is no server and no build step. It is plain HTML, CSS and JavaScript.
 
-Click above — no login, no install, nothing to configure. It just works.
+| File | Purpose |
+| --- | --- |
+| `repos.js` | GitHub requests, stars per day, search, sorting and reading saved favorites |
+| `app.js` | The page: tabs, cards, the details window and buttons |
+| `style.css` | Layout and both themes |
+| `tests/` | Tests for `repos.js` |
 
----
+## Run it locally
 
-## 🛡️ Security
-
-This project implements defence-in-depth across all layers:
-
-- **Vercel Headers** — `Content-Security-Policy`, `X-Frame-Options: DENY`, `Strict-Transport-Security` (1yr), `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`
-- **HTML Meta Tags** — Fallback security meta tags for `X-Content-Type-Options`, `Referrer-Policy`, and CSP
-- **JavaScript** — `safeUrl()` validates all GitHub URLs before use; `checkRateLimit()` handles API quota gracefully; all `target="_blank"` links use `rel="noopener noreferrer"`
-
----
-
-## 🛠️ Tech Stack
-
-- **HTML5** — Semantic, accessible structure
-- **Vanilla CSS** — CSS Grid, Flexbox, custom properties, `@media` queries
-- **Vanilla JS** — Zero frameworks. DOM APIs, `fetch`, `localStorage`
-- **GitHub REST API** — `https://api.github.com/search/repositories`
-- **Vercel** — Edge CDN deployment with security headers
-
----
-
-## 📁 Project Structure
-
-```
-devpulse/
-├── index.html      # App shell — nav, hero, tab sections, modal
-├── style.css       # Design system — tokens, components, dark/light theme, responsive
-├── app.js          # All logic — fetch, render, search, favorites, security utils
-└── vercel.json     # Production security headers (CSP, HSTS, X-Frame-Options…)
-```
-
----
-
-## 🚀 Run Locally
-
-No build step. No `npm install`. Open and go:
+Needs [Node.js](https://nodejs.org) 20 or newer.
 
 ```bash
 git clone https://github.com/sps-exe/dev-resource-dashboard.git
 cd dev-resource-dashboard
-open index.html   # macOS
-# or just drag index.html into any browser
+npx serve
 ```
 
----
+Run the tests with `npm test`. They also run before every deploy.
 
-## 📸 Screenshots
+## Limits
 
-| Dark Mode — Trending | Categories | Favorites |
-|---|---|---|
-| Real-time star velocity ranking | Browse by domain category | Locally persisted bookmarks |
+- Stars per day is an average over the project's whole life. It does not show what happened this week.
+- Stars are counted as GitHub reports them, including any that were bought or automated.
+- GitHub allows about 10 searches a minute without an account. Opening the page uses two and each new topic uses one. If you reach the limit, the page says how long to wait.
+- Search covers the projects already loaded, not all of GitHub.
+- A saved favorite keeps the numbers from the last time it was loaded.
 
----
+## License
 
-## 📄 License
-
-MIT — free to use, fork, and build on.
-
----
-
-<div align="center">
-  Made with ☕ by <a href="https://github.com/sps-exe">sps-exe</a> &nbsp;|&nbsp; Deployed on <a href="https://vercel.com">Vercel</a>
-</div>
+MIT
