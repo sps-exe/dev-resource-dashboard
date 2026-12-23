@@ -48,6 +48,7 @@ export function places(repos) {
 // The real numbers used to explain the ranking.
 export function howItWorks({ repos, counts }) {
     let place = places(repos);
+    let topTen = [...place.values()].filter((one) => one.day <= 10);
     let fastest = sortRepos(repos, "velocity")[0];
     let biggest = sortRepos(repos, "stars-desc")[0];
     return {
@@ -55,12 +56,14 @@ export function howItWorks({ repos, counts }) {
         biggest,
         repeats: counts[0] + counts[1] - repos.length,
         fastestTotalPlace: place.get(fastest.full_name).total,
-        biggestDayPlace: place.get(biggest.full_name).day
+        biggestDayPlace: place.get(biggest.full_name).day,
+        hiddenByTotal: topTen.filter((one) => one.total > 10).length
     };
 }
 
 export function makeRepo(item, now = Date.now()) {
-    let days = Math.max(1, (now - new Date(item.created_at)) / DAY);
+    // Whole days, so anyone can check the sum on the page.
+    let days = Math.max(1, Math.round((now - new Date(item.created_at)) / DAY));
     return {
         full_name: item.full_name,
         name: item.name,

@@ -110,8 +110,8 @@ function buildCard(repo) {
 function buildPlaceholder(list, key) {
     if (list.loading) {
         return key === "ranking"
-            ? `<ol class="rows waiting" aria-label="Asking GitHub for the numbers">${'<li class="row"><span class="track"><span class="comet"></span></span></li>'.repeat(10)}</ol>`
-            : '<div class="card waiting"></div>'.repeat(6);
+            ? `<p class="hint">Asking GitHub for today's numbers…</p><ol class="rows waiting" aria-hidden="true">${'<li class="row"><span class="track"><span class="comet"></span></span></li>'.repeat(10)}</ol>`
+            : '<p>Asking GitHub…</p>' + '<div class="card waiting"></div>'.repeat(6);
     }
     return `
         <div class="load-error" role="alert">
@@ -175,6 +175,7 @@ function renderHow(list) {
                 ? `${name(how.fastest)} has the most stars and also gains them fastest, so it leads both rankings.`
                 : `${name(how.fastest)} moves from ${ordinal(how.fastestTotalPlace)} by total stars to <b>1st</b>.
                    ${name(how.biggest)} moves from 1st to <b>${ordinal(how.biggestDayPlace)}</b>.`}</p>
+            <p><b>Without this step,</b> a top ten by total stars would miss <b>${how.hiddenByTotal}</b> of the ten fastest.</p>
         </li>`;
 }
 
@@ -257,6 +258,7 @@ function showAddress() {
     let [tab, topic] = location.hash.slice(1).split("/");
     if (!TABS.includes(tab)) tab = "ranking";
     let changed = tab !== STATE.activeTab;
+    $("repoModal").close();
     STATE.activeTab = tab;
 
     for (let link of document.querySelectorAll("nav a")) {

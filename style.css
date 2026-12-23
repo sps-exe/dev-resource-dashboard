@@ -144,6 +144,8 @@ button { cursor: pointer; }
 .sum i { font-style: normal; font-size: 1.25rem; }
 .answer { padding: 0 0.5rem; border-radius: 4px; background: var(--comet); color: #12205c; }
 .how li > :last-child { margin-bottom: 0; }
+.how p + p { margin-top: 0.6rem; }
+.grid > p { grid-column: 1 / -1; }
 .limits { max-width: 52rem; margin-top: 1.25rem; }
 #rest { padding-top: 0; }
 #rest .row { border-bottom: 1px solid var(--line); min-height: 3.9rem; }

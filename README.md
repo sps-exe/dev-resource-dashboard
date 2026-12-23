@@ -26,7 +26,7 @@ GitHub ranks projects by total stars, which gives old projects a head start. Sta
 
 1. The browser asks the [GitHub search API](https://docs.github.com/en/rest/search/search#search-repositories) for two lists of projects with more than 50,000 stars: the 100 most starred of all time, and the 100 most starred created in the past year.
 2. The lists are joined and repeats are removed.
-3. Total stars are divided by the days since the project was created, and the answers are sorted.
+3. Total stars are divided by the whole days since the project was created, and the answers are sorted.
 
 It is plain HTML, CSS and JavaScript, with no server and no libraries.
 

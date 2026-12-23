@@ -22,8 +22,16 @@ export function buildPage() {
     return put(page, "style-src 'self'", "style-src " + hash(style));
 }
 
+// The first version loaded app.js. A browser that still holds that old page asks for it here and is sent to the new page, once.
+export const oldPage = `if (!sessionStorage.updated) {
+    sessionStorage.updated = "yes";
+    location.reload();
+}
+`;
+
 if (process.argv[2] === "write") {
     mkdirSync("dist", { recursive: true });
     writeFileSync("dist/index.html", buildPage());
+    writeFileSync("dist/app.js", oldPage);
     cpSync("fonts", "dist/fonts", { recursive: true });
 }

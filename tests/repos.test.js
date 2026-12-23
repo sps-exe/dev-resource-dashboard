@@ -22,9 +22,15 @@ afterEach(() => { globalThis.fetch = realFetch; });
 
 test("stars per day is total stars divided by age, with a one day minimum", () => {
     assert.equal(makeRepo(item("a/b", 1000, 10), NOW).velocity, 100);
-    assert.equal(makeRepo(item("a/b", 300, 1.5), NOW).velocity, 200);
+    assert.equal(makeRepo(item("a/b", 300, 1.6), NOW).velocity, 150);
     assert.equal(makeRepo(item("a/b", 50, 0.1), NOW).velocity, 50);
     assert.equal(makeRepo(item("a/b", 50, -1), NOW).velocity, 50);
+});
+
+test("the sum on the page can be checked with the whole days it shows", () => {
+    let repo = makeRepo(item("a/b", 299135, 132.48), NOW);
+    assert.equal(repo.days, 132);
+    assert.equal(fullNum(repo.velocity), "2,266");
 });
 
 test("missing description and language get readable text", () => {
@@ -133,6 +139,10 @@ test("every repo gets its place in both rankings, and the explanation uses the l
     assert.equal(how.fastest.name, "fast");
     assert.equal(how.biggest.name, "big");
     assert.deepEqual([how.repeats, how.fastestTotalPlace, how.biggestDayPlace], [1, 3, 3]);
+    assert.equal(how.hiddenByTotal, 0);
+
+    let old = Array.from({ length: 10 }, (_, i) => makeRepo(item("old/" + i, 9000 + i, 900), NOW));
+    assert.equal(howItWorks({ repos: [...old, ...repos.slice(2)], counts: [11, 0] }).hiddenByTotal, 1);
 });
 
 test("places and full numbers are written out", () => {
