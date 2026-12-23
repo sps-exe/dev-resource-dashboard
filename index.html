@@ -3,47 +3,44 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <!-- Security meta tags (defence-in-depth alongside server headers) -->
-    <meta http-equiv="X-Content-Type-Options" content="nosniff">
-    <meta http-equiv="Referrer-Policy" content="strict-origin-when-cross-origin">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta http-equiv="Content-Security-Policy"
           content="default-src 'self';
-                   script-src 'self' 'unsafe-hashes';
                    style-src 'self' https://fonts.googleapis.com;
-                   font-src 'self' https://fonts.gstatic.com;
-                   img-src 'self' data: https:;
-                   connect-src 'self' https://api.github.com;
-                   frame-ancestors 'none';
-                   base-uri 'self';
-                   form-action 'self';">
-    <title>DevPulse — Trending Dev Resources</title>
-    <meta name="description" content="Discover trending GitHub repositories in real-time. Explore by category, track star velocity, and save your favorites.">
+                   font-src https://fonts.gstatic.com;
+                   img-src 'self' data:;
+                   connect-src https://api.github.com;
+                   base-uri 'none';
+                   form-action 'none';">
+    <title>DevPulse: GitHub projects ranked by stars per day</title>
+    <meta name="description" content="Popular GitHub projects ranked by the average number of stars they gain per day. Browse by topic, search and save favorites.">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 30 16 16 30 2 16Z' fill='%236366f1'/%3E%3Cpath d='M16 10 22 16 16 22 10 16Z' fill='%23fff'/%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
+    <script type="module" src="app.js"></script>
 </head>
 <body>
 
     <!-- ===== NAVIGATION ===== -->
-    <nav class="navbar" id="navbar">
+    <nav class="navbar">
         <div class="nav-inner">
-            <a href="#" class="nav-logo" id="logoBtn">
+            <button class="nav-logo" id="logoBtn" aria-label="DevPulse, go to Trending">
                 <span class="logo-mark">◈</span>
                 <span class="logo-text">Dev<strong>Pulse</strong></span>
-            </a>
+            </button>
 
             <div class="nav-search-wrap">
                 <span class="search-icon">⌕</span>
-                <input type="text" id="globalSearch" class="nav-search" placeholder="Search repos, categories..." aria-label="Global Search">
-                <span id="searchLoader" class="search-loader hidden"></span>
+                <input type="search" id="globalSearch" class="nav-search" placeholder="Search repos..." aria-label="Search loaded repositories">
             </div>
 
             <div class="nav-actions">
                 <button id="themeToggle" class="btn-ghost" title="Toggle theme" aria-label="Toggle theme">
                     <span id="themeIcon">☽</span>
                 </button>
-                <button class="btn-ghost" id="favNavBtn" title="Your Favorites">
+                <button class="btn-ghost" id="favNavBtn" title="Your Favorites" aria-label="Your favorites">
                     <span>♥</span>
                     <span id="favBadge" class="badge-pill">0</span>
                 </button>
@@ -53,8 +50,8 @@
         <!-- Tab Navigation -->
         <div class="nav-tabs-wrap">
             <div class="nav-tabs container">
-                <button class="nav-tab active" data-tab="trending" id="tab-trending">
-                    <span class="tab-icon">🔥</span> Trending
+                <button class="nav-tab active" aria-current="page" data-tab="trending" id="tab-trending">
+                    <span class="tab-icon">△</span> Trending
                 </button>
                 <button class="nav-tab" data-tab="categories" id="tab-categories">
                     <span class="tab-icon">◫</span> Categories
@@ -69,6 +66,7 @@
         </div>
     </nav>
 
+    <main>
     <!-- ===== HERO (Trending Tab) ===== -->
     <div class="tab-content active" id="view-trending">
 
@@ -80,12 +78,12 @@
                     <span class="pulse-dot"></span> Live GitHub Data
                 </div>
                 <h1 class="hero-title">Trending <em>Dev</em> Repos</h1>
-                <p class="hero-sub">The fastest-rising open source repositories, ranked by real-time star velocity</p>
+                <p class="hero-sub">Popular open source repositories, ranked by the average number of stars they gain per day</p>
 
-                <div class="hero-stats" id="heroStatsBar">
+                <div class="hero-stats">
                     <div class="hstat">
                         <span class="hstat-val" id="hstatTotal">--</span>
-                        <span class="hstat-label">Repos Tracked</span>
+                        <span class="hstat-label">Repos Compared</span>
                     </div>
                     <div class="hstat-divider"></div>
                     <div class="hstat">
@@ -94,7 +92,7 @@
                     </div>
                     <div class="hstat-divider"></div>
                     <div class="hstat">
-                        <span class="hstat-val" id="hstatCategories">8</span>
+                        <span class="hstat-val">8</span>
                         <span class="hstat-label">Categories</span>
                     </div>
                 </div>
@@ -105,29 +103,23 @@
         <section class="container section-gap">
             <div class="section-header">
                 <div>
-                    <h2 class="section-title">⚡ Rising Fast</h2>
-                    <p class="section-sub">Ranked by stars gained per day — updated on each load</p>
+                    <h2 class="section-title">Rising Fast</h2>
+                    <p class="section-sub">Total stars divided by the days since each repo was created. Updated on each load.</p>
                 </div>
                 <div class="sort-controls">
-                    <select id="trendingSort" class="select-sm">
-                        <option value="velocity">By Velocity</option>
-                        <option value="stars">By Total Stars</option>
+                    <select id="trendingSort" class="select-sm" aria-label="Sort trending">
+                        <option value="velocity">By Stars per Day</option>
+                        <option value="stars-desc">By Total Stars</option>
                         <option value="recent">Recently Updated</option>
                     </select>
                 </div>
             </div>
 
             <!-- Podium (Top 3) -->
-            <div class="podium-grid" id="podiumGrid">
-                <div class="loading-skeleton"></div>
-                <div class="loading-skeleton"></div>
-                <div class="loading-skeleton"></div>
-            </div>
+            <div class="podium-grid" id="podiumGrid"></div>
 
             <!-- Rest of trending (4-30) -->
-            <div class="trending-list" id="trendingList">
-                <!-- JS populates this -->
-            </div>
+            <div class="trending-list" id="trendingList"></div>
         </section>
     </div>
 
@@ -137,35 +129,28 @@
             <div class="section-header">
                 <div>
                     <h2 class="section-title">◫ Browse by Category</h2>
-                    <p class="section-sub">Discover curated repos across every domain</p>
+                    <p class="section-sub">The most-starred repositories for each GitHub topic</p>
                 </div>
             </div>
 
             <!-- Category Chips -->
             <div class="category-chips" id="categoryChips">
-                <button class="chip active" data-category="ai">🤖 AI & ML</button>
-                <button class="chip" data-category="gaming">🎮 Gaming</button>
-                <button class="chip" data-category="design">🎨 Design</button>
-                <button class="chip" data-category="data">📊 Data</button>
-                <button class="chip" data-category="security">🔐 Security</button>
-                <button class="chip" data-category="finance">💰 Finance</button>
-                <button class="chip" data-category="maps">🗺️ Maps</button>
-                <button class="chip" data-category="music">🎵 Music</button>
+                <button class="chip active" aria-pressed="true" data-category="ai">AI</button>
+                <button class="chip" aria-pressed="false" data-category="gaming">Gaming</button>
+                <button class="chip" aria-pressed="false" data-category="design">Design</button>
+                <button class="chip" aria-pressed="false" data-category="data">Data</button>
+                <button class="chip" aria-pressed="false" data-category="security">Security</button>
+                <button class="chip" aria-pressed="false" data-category="finance">Finance</button>
+                <button class="chip" aria-pressed="false" data-category="maps">Maps</button>
+                <button class="chip" aria-pressed="false" data-category="music">Music</button>
             </div>
 
             <!-- Category Repo Grid -->
-            <div id="categoryGrid" class="repo-grid">
-                <div class="loading-skeleton"></div>
-                <div class="loading-skeleton"></div>
-                <div class="loading-skeleton"></div>
-                <div class="loading-skeleton"></div>
-                <div class="loading-skeleton"></div>
-                <div class="loading-skeleton"></div>
-            </div>
+            <div id="categoryGrid" class="repo-grid"></div>
 
             <div id="catNoResults" class="empty-state hidden">
                 <div class="empty-icon">◈</div>
-                <p>No repositories found for this category.</p>
+                <p>No repositories in this category match.</p>
             </div>
         </section>
     </div>
@@ -176,34 +161,27 @@
             <div class="section-header">
                 <div>
                     <h2 class="section-title">◈ All Repositories</h2>
-                    <p class="section-sub">The full ranked dataset — search, filter, explore</p>
+                    <p class="section-sub">Everything loaded so far. Each category you open adds its repositories here.</p>
                 </div>
                 <div class="filter-row">
-                    <select id="langFilter" class="select-sm">
+                    <select id="langFilter" class="select-sm" aria-label="Filter by language">
                         <option value="All">All Languages</option>
                     </select>
-                    <select id="allSort" class="select-sm">
+                    <select id="allSort" class="select-sm" aria-label="Sort all repositories">
                         <option value="stars-desc">Stars ↓</option>
                         <option value="stars-asc">Stars ↑</option>
                         <option value="name-asc">Name A→Z</option>
                         <option value="name-desc">Name Z→A</option>
-                        <option value="velocity">Velocity ↓</option>
+                        <option value="velocity">Stars per Day ↓</option>
                     </select>
                     <div class="view-toggles">
-                        <button class="vtoggle active" id="gridBtn" title="Grid View">⊞</button>
-                        <button class="vtoggle" id="listBtn" title="List View">≡</button>
+                        <button class="vtoggle active" id="gridBtn" title="Grid view" aria-label="Grid view" aria-pressed="true">⊞</button>
+                        <button class="vtoggle" id="listBtn" title="List view" aria-label="List view" aria-pressed="false">≡</button>
                     </div>
                 </div>
             </div>
 
-            <div id="allRepoGrid" class="repo-grid">
-                <div class="loading-skeleton"></div>
-                <div class="loading-skeleton"></div>
-                <div class="loading-skeleton"></div>
-                <div class="loading-skeleton"></div>
-                <div class="loading-skeleton"></div>
-                <div class="loading-skeleton"></div>
-            </div>
+            <div id="allRepoGrid" class="repo-grid"></div>
             <div id="allNoResults" class="empty-state hidden">
                 <div class="empty-icon">⌕</div>
                 <p>No results match your filters.</p>
@@ -223,39 +201,42 @@
                 <button class="btn-outline danger" id="clearFavsBtn">Clear All</button>
             </div>
 
-            <div id="favGrid" class="repo-grid">
-                <!-- JS populates -->
+            <div id="favGrid" class="repo-grid"></div>
+
+            <div id="favNoResults" class="empty-state hidden">
+                <div class="empty-icon">⌕</div>
+                <p>No favorites match your search.</p>
             </div>
 
             <div id="favEmptyState" class="empty-state">
                 <div class="empty-icon">♡</div>
                 <h3>No favorites yet</h3>
-                <p>Click the ♥ on any card to save a repo here</p>
+                <p>Click the ♡ on any card to save a repo here</p>
                 <button id="exploreBtn" class="btn-outline">Explore Trending</button>
             </div>
         </section>
     </div>
 
+    </main>
+
     <!-- ===== MODAL (Repo Detail) ===== -->
-    <div id="repoModal" class="modal-overlay" aria-hidden="true">
+    <dialog id="repoModal" class="modal-overlay" aria-labelledby="modalTitle">
         <div class="modal-card">
             <button class="modal-close" id="modalClose" aria-label="Close">&times;</button>
             <div id="modalContent"></div>
         </div>
-    </div>
+    </dialog>
 
     <!-- ===== FIXED UI ===== -->
-    <button id="backToTop" class="fab-btn hidden" aria-label="Back to top">↑</button>
-    <div id="toastContainer" class="toast-container"></div>
+    <div id="toastContainer" class="toast-container" role="status"></div>
 
     <footer class="main-footer">
         <div class="container footer-inner">
             <span class="logo-text">◈ Dev<strong>Pulse</strong></span>
-            <span>Data sourced from the GitHub API — Refreshed on each load</span>
-            <span>Built with Vanilla JS · No frameworks required</span>
+            <span>Data from the GitHub API, refreshed on each load</span>
+            <span>Built with plain JavaScript</span>
         </div>
     </footer>
 
-    <script src="app.js"></script>
 </body>
 </html>
