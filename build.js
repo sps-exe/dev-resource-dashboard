@@ -23,8 +23,8 @@ export function buildPage() {
 }
 
 // The first version loaded app.js. A browser that still holds that old page asks for it here and is sent to the new page, once.
-export const oldPage = `if (!sessionStorage.updated) {
-    sessionStorage.updated = "yes";
+export const oldPage = `if (!sessionStorage.devpulse_updated) {
+    sessionStorage.devpulse_updated = "yes";
     location.reload();
 }
 `;
