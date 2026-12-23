@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { escapeHtml, fetchTrending, filterRepos, formatNum, makeRepo, readFavorites, searchGitHub, sortRepos, uniqueRepos, waitTime } from "../repos.js";
+import { buildPage } from "../build.js";
+import { escapeHtml, fetchTrending, filterRepos, formatNum, fullNum, howItWorks, makeRepo, ordinal, places, readFavorites, searchGitHub, sortRepos, uniqueRepos, waitTime } from "../repos.js";
 
 const NOW = Date.UTC(2026, 11, 23, 12);
 const DAY = 86400000;
@@ -117,8 +118,31 @@ test("trending joins the all-time list with the past year's list", async () => {
         let items = query.includes("created") ? [item("new/fast", 60000), item("both/lists")] : [item("both/lists"), item("old/big", 400000)];
         return new Response(JSON.stringify({ items }));
     };
-    let repos = await fetchTrending();
+    let { repos, counts } = await fetchTrending();
+    assert.deepEqual(counts, [2, 2]);
     assert.deepEqual(repos.map((repo) => repo.full_name), ["both/lists", "old/big", "new/fast"]);
     assert.equal(queries[0], "stars:>50000");
     assert.match(queries[1], /^stars:>50000 created:>\d{4}-\d\d-\d\d$/);
+});
+
+test("every repo gets its place in both rankings, and the explanation uses the leaders", () => {
+    let repos = [makeRepo(item("old/big", 9000, 900), NOW), makeRepo(item("mid/way", 5000, 100), NOW), makeRepo(item("new/fast", 1000, 2), NOW)];
+    assert.deepEqual([...places(repos).values()], [{ day: 3, total: 1 }, { day: 2, total: 2 }, { day: 1, total: 3 }]);
+
+    let how = howItWorks({ repos, counts: [2, 2] });
+    assert.equal(how.fastest.name, "fast");
+    assert.equal(how.biggest.name, "big");
+    assert.deepEqual([how.repeats, how.fastestTotalPlace, how.biggestDayPlace], [1, 3, 3]);
+});
+
+test("places and full numbers are written out", () => {
+    assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 112].map(ordinal), ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "112th"]);
+    assert.deepEqual([0.44, 87.6, 2331.4, 126349].map(fullNum), ["0.4", "88", "2,331", "126,349"]);
+});
+
+test("the published page is one file that asks only GitHub for data", () => {
+    let page = buildPage();
+    assert.doesNotMatch(page, /(?:src|href)="[^"#]*\.(?:js|css)"/);
+    assert.doesNotMatch(page, /googleapis|gstatic/);
+    assert.match(page, /script-src 'sha256-[^']+'/);
 });
