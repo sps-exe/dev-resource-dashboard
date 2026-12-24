@@ -1,12 +1,13 @@
-import { escapeHtml, fetchTrending, filterRepos, formatNum, readFavorites, searchGitHub, sortRepos, uniqueRepos } from "./repos.js";
+import { escapeHtml, fetchTrending, filterRepos, formatNum, fullNum, howItWorks, ordinal, places, readFavorites, searchGitHub, sortRepos, uniqueRepos } from "./repos.js";
 
+const TABS = ["ranking", "topics", "all", "saved"];
 const STATE = {
     lists: {},
     favorites: readFavorites(readStorage("devpulse_favs")),
-    activeTab: "trending",
-    activeCategory: "ai",
+    activeTab: "ranking",
+    activeTopic: "ai",
     searchQuery: "",
-    trendingSort: "velocity",
+    rankBy: "velocity",
     allSort: "stars-desc",
     allLangFilter: "All"
 };
@@ -36,9 +37,8 @@ async function loadList(key) {
     STATE.lists[key] = { loading: true, repos: [] };
     renderView();
     try {
-        let repos = key === "trending" ? await fetchTrending() : await searchGitHub("topic:" + key, 18);
-        STATE.lists[key] = { repos: repos };
-        refreshFavorites(repos);
+        STATE.lists[key] = key === "ranking" ? await fetchTrending() : { repos: await searchGitHub("topic:" + key, 18) };
+        refreshFavorites(STATE.lists[key].repos);
     } catch (error) {
         STATE.lists[key] = { repos: [], error: error.message };
     }
@@ -65,142 +65,167 @@ function isFavorite(fullName) {
 }
 
 // 2. Rendering
-function favButton(repo, className) {
+function favButton(repo) {
     let isFav = isFavorite(repo.full_name);
     let name = escapeHtml(repo.full_name);
-    return `<button class="${className} ${isFav ? "active" : ""}" data-action="toggle-fav" data-repo="${name}" aria-pressed="${isFav}" aria-label="Save ${name}">${isFav ? "♥" : "♡"}</button>`;
+    return `<button type="button" class="button plain" data-action="toggle-fav" data-repo="${name}" aria-pressed="${isFav}" aria-label="Save ${name}">${isFav ? "Saved" : "Save"}</button>`;
 }
 
-function copyButton(repo) {
-    let name = escapeHtml(repo.full_name);
-    return `<button class="icon-btn" data-action="copy-url" data-repo="${name}" aria-label="Copy link to ${name}" title="Copy link">⧉</button>`;
+function openButton(repo, text) {
+    return `<button type="button" class="open-btn" data-action="open-modal" data-repo="${escapeHtml(repo.full_name)}">${text}</button>`;
 }
 
-function githubLink(repo) {
-    return `<a href="${escapeHtml(repo.html_url)}" target="_blank" rel="noopener noreferrer" class="btn-view-repo" aria-label="View ${escapeHtml(repo.full_name)} on GitHub">GitHub ↗</a>`;
-}
-
-function openButton(repo) {
-    let name = escapeHtml(repo.full_name);
-    return `<button class="open-btn" data-action="open-modal" data-repo="${name}">${name.replace("/", "/<wbr>")}</button>`;
-}
-
-function buildPodiumCard(repo, index) {
+function buildRow(repo, place) {
+    let byDay = STATE.rankBy === "velocity";
+    let other = byDay ? place.total : place.day;
+    let moved = other - place.now;
+    let move = moved === 0 ? "same place" : `${moved > 0 ? "up" : "down"} ${Math.abs(moved)}`;
+    let owner = repo.full_name.split("/")[0];
     return `
-        <div class="podium-card rank-${index + 1}" data-action="open-modal" data-repo="${escapeHtml(repo.full_name)}">
-            <span class="podium-rank">${index + 1}</span>
-            <div class="podium-velocity">${formatNum(repo.velocity)} stars/day</div>
-            <h3 class="podium-name">${openButton(repo)}</h3>
-            <div class="podium-desc">${escapeHtml(repo.description)}</div>
-            <div class="podium-meta">
-                <span class="podium-stars">★ ${formatNum(repo.stars)}</span>
-                <span class="podium-lang">${escapeHtml(repo.language)}</span>
-                <div class="podium-actions">
-                    ${copyButton(repo)}
-                    ${favButton(repo, "icon-btn fav-btn")}
-                    ${githubLink(repo)}
-                </div>
+        <li class="row" value="${place.now}">
+            <span class="rank">${place.now}</span>
+            <div class="who">
+                <h3>${openButton(repo, escapeHtml(repo.name))}</h3>
+                <p>${escapeHtml(owner)}, ${ordinal(other)} by ${byDay ? "total stars" : "stars per day"}, <b>${move}</b></p>
             </div>
-        </div>`;
-}
-
-function buildTrendRow(repo, index) {
-    return `
-        <div class="trend-row" data-action="open-modal" data-repo="${escapeHtml(repo.full_name)}">
-            <span class="trend-rank">${index + 4}</span>
-            <div class="trend-info">
-                <h3 class="trend-name">${openButton(repo)}</h3>
-                <div class="trend-desc">${escapeHtml(repo.description)}</div>
-            </div>
-            <span class="trend-velocity">${formatNum(repo.velocity)}/day</span>
-            <span class="trend-stars">★ ${formatNum(repo.stars)}</span>
-            ${favButton(repo, "trend-fav-btn")}
-        </div>`;
+            <span class="number">${byDay ? fullNum(repo.velocity) + "<small>a day</small>" : fullNum(repo.stars) + "<small>stars</small>"}</span>
+            <span class="track" aria-hidden="true"><span class="comet" data-size="${byDay ? repo.velocity : repo.stars}"></span></span>
+        </li>`;
 }
 
 function buildCard(repo) {
+    let name = escapeHtml(repo.full_name);
     return `
-        <div class="repo-card" data-action="open-modal" data-repo="${escapeHtml(repo.full_name)}">
-            <div class="repo-card-top">
-                <span class="repo-card-lang">${escapeHtml(repo.language)}</span>
-                <span class="repo-velocity-badge">${formatNum(repo.velocity)}/day</span>
+        <article class="card">
+            <h2>${openButton(repo, name.replace("/", "/<wbr>"))}</h2>
+            <p class="desc">${escapeHtml(repo.description)}</p>
+            <p class="facts"><b>${formatNum(repo.stars)}</b> stars, <b>${formatNum(repo.velocity)}</b> a day on average<br>${escapeHtml(repo.language)}</p>
+            <div class="actions">
+                ${favButton(repo)}
+                <a href="${escapeHtml(repo.html_url)}" target="_blank" rel="noopener noreferrer" class="button plain" aria-label="Open ${name} on GitHub">GitHub</a>
             </div>
-            <h3 class="repo-card-name">${openButton(repo)}</h3>
-            <div class="repo-card-desc">${escapeHtml(repo.description)}</div>
-            <div class="repo-card-footer">
-                <span class="repo-stars">★ ${formatNum(repo.stars)}</span>
-                <div class="repo-actions">
-                    ${copyButton(repo)}
-                    ${favButton(repo, "icon-btn fav-btn")}
-                    ${githubLink(repo)}
-                </div>
-            </div>
-        </div>`;
+        </article>`;
 }
 
 function buildPlaceholder(list, key) {
-    if (list.loading) return '<div class="loading-skeleton"></div>'.repeat(key === "trending" ? 3 : 6);
+    if (list.loading) {
+        return key === "ranking"
+            ? `<p class="hint">Asking GitHub for today's numbers…</p><ol class="rows waiting" aria-hidden="true">${'<li class="row"><span class="track"><span class="comet"></span></span></li>'.repeat(10)}</ol>`
+            : '<p>Asking GitHub…</p>' + '<div class="card waiting"></div>'.repeat(6);
+    }
     return `
-        <div class="empty-state load-error" role="alert">
+        <div class="load-error" role="alert">
             <p>${escapeHtml(list.error)}</p>
-            <button class="btn-outline" data-action="retry" data-list="${key}">Try again</button>
+            <button type="button" class="button" data-action="retry" data-list="${key}">Try again</button>
         </div>`;
 }
 
-function renderTrending() {
-    let list = STATE.lists.trending;
-    let repos = sortRepos(list.repos, STATE.trendingSort).slice(0, 30);
+function renderRanking() {
+    let list = STATE.lists.ranking;
     let ready = !list.loading && !list.error;
+    for (let id of ["how", "rest", "rankingHint"]) $(id).hidden = !ready;
+    if (!ready) {
+        $("topTen").innerHTML = buildPlaceholder(list, "ranking");
+        return;
+    }
 
-    $("hstatTotal").textContent = ready ? list.repos.length : "--";
-    $("podiumGrid").innerHTML = ready ? repos.slice(0, 3).map(buildPodiumCard).join("") : buildPlaceholder(list, "trending");
-    $("trendingList").innerHTML = repos.slice(3).map(buildTrendRow).join("");
+    $("compared").textContent = list.repos.length;
+    let place = places(list.repos);
+    let repos = sortRepos(list.repos, STATE.rankBy).slice(0, 30);
+    let rows = repos.map((repo, index) => buildRow(repo, { ...place.get(repo.full_name), now: index + 1 }));
+    $("topTen").innerHTML = `<ol class="rows">${rows.slice(0, 10).join("")}</ol>`;
+    $("restRows").innerHTML = `<ol class="rows" start="11">${rows.slice(10).join("")}</ol>`;
+
+    // Set from here because the page's security policy refuses style attributes.
+    let longest = STATE.rankBy === "velocity" ? repos[0].velocity : repos[0].stars;
+    for (let comet of document.querySelectorAll(".comet[data-size]")) {
+        comet.style.width = Math.max(1, comet.dataset.size / longest * 100) + "%";
+    }
+    renderHow(list);
 }
 
-function renderCategory() {
-    let key = STATE.activeCategory;
+function sumLine(repo) {
+    return `
+        <p class="sum">
+            <span><b>${fullNum(repo.stars)}</b> stars</span> <i>÷</i>
+            <span><b>${fullNum(repo.days)}</b> ${Math.round(repo.days) === 1 ? "day" : "days"} old</span> <i>=</i>
+            <span class="answer"><b>${fullNum(repo.velocity)}</b> a day</span>
+        </p>`;
+}
+
+function renderHow(list) {
+    let how = howItWorks(list);
+    let name = (repo) => `<b>${escapeHtml(repo.name)}</b>`;
+    $("howSteps").innerHTML = `
+        <li>
+            <h3>Collect</h3>
+            <p>We ask GitHub for its most-starred projects with more than 50,000 stars: <b>${list.counts[0]}</b> of all time and
+            <b>${list.counts[1]}</b> from the past year. ${how.repeats} ${how.repeats === 1 ? "is" : "are"} in both lists, so <b>${list.repos.length}</b> are compared.</p>
+        </li>
+        <li>
+            <h3>Divide stars by age</h3>
+            <p>${name(how.fastest)}, created ${dateText(how.fastest.created_at)}:</p>
+            ${sumLine(how.fastest)}
+            <p>${name(how.biggest)}, created ${dateText(how.biggest.created_at)}:</p>
+            ${sumLine(how.biggest)}
+        </li>
+        <li>
+            <h3>Sort by the answer</h3>
+            <p>${how.fastest === how.biggest
+                ? `${name(how.fastest)} has the most stars and also gains them fastest, so it leads both rankings.`
+                : `${name(how.fastest)} moves from ${ordinal(how.fastestTotalPlace)} by total stars to <b>1st</b>.
+                   ${name(how.biggest)} moves from 1st to <b>${ordinal(how.biggestDayPlace)}</b>.`}</p>
+            <p><b>Without this step,</b> a top ten by total stars would miss <b>${how.hiddenByTotal}</b> of the ten fastest.</p>
+        </li>`;
+}
+
+function dateText(date) {
+    return new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+}
+
+function renderTopic() {
+    let key = STATE.activeTopic;
     let list = STATE.lists[key];
     let ready = !list.loading && !list.error;
     let repos = filterRepos(list.repos, STATE.searchQuery);
 
-    $("categoryGrid").innerHTML = ready ? repos.map(buildCard).join("") : buildPlaceholder(list, key);
-    $("catNoResults").classList.toggle("hidden", !ready || repos.length > 0);
+    $("topicGrid").innerHTML = ready ? repos.map(buildCard).join("") : buildPlaceholder(list, key);
+    $("topicNone").hidden = !ready || repos.length > 0;
 }
 
 function renderAllRepos() {
     let loaded = loadedRepos();
     populateLangFilter(loaded);
 
-    let trending = STATE.lists.trending;
-    if (loaded.length === 0 && (trending.loading || trending.error)) {
-        $("allRepoGrid").innerHTML = buildPlaceholder(trending, "trending");
-        $("allNoResults").classList.add("hidden");
+    let ranking = STATE.lists.ranking;
+    if (loaded.length === 0 && (ranking.loading || ranking.error)) {
+        $("allGrid").innerHTML = ranking.loading ? '<div class="card waiting"></div>'.repeat(6) : buildPlaceholder(ranking, "ranking");
+        $("allNone").hidden = true;
         return;
     }
 
     let repos = sortRepos(filterRepos(loaded, STATE.searchQuery, STATE.allLangFilter), STATE.allSort);
-    $("allRepoGrid").innerHTML = repos.map(buildCard).join("");
-    $("allNoResults").classList.toggle("hidden", repos.length > 0);
+    $("allGrid").innerHTML = repos.map(buildCard).join("");
+    $("allNone").hidden = repos.length > 0;
 }
 
 function renderFavorites() {
     let repos = filterRepos(STATE.favorites, STATE.searchQuery);
     $("favGrid").innerHTML = repos.map(buildCard).join("");
-    $("favEmptyState").classList.toggle("hidden", STATE.favorites.length > 0);
-    $("favNoResults").classList.toggle("hidden", STATE.favorites.length === 0 || repos.length > 0);
-    $("clearFavsBtn").classList.toggle("hidden", STATE.favorites.length === 0);
+    $("favEmpty").hidden = STATE.favorites.length > 0;
+    $("favNone").hidden = STATE.favorites.length === 0 || repos.length > 0;
+    $("clearFavsBtn").hidden = STATE.favorites.length === 0;
 }
 
 function renderView() {
     let focused = document.activeElement;
 
-    if (STATE.activeTab === "trending") renderTrending();
-    else if (STATE.activeTab === "categories") renderCategory();
+    if (STATE.activeTab === "ranking") renderRanking();
+    else if (STATE.activeTab === "topics") renderTopic();
     else if (STATE.activeTab === "all") renderAllRepos();
     else renderFavorites();
 
     $("favBadge").textContent = STATE.favorites.length;
-    $("hstatFavs").textContent = STATE.favorites.length;
 
     if (!focused.isConnected) restoreFocus(focused.dataset.action, focused.dataset.repo);
 }
@@ -211,8 +236,8 @@ function restoreFocus(action, repo) {
     let buttons = [...view.querySelectorAll("button[data-repo]")];
     let target = buttons.find((button) => button.dataset.action === action && button.dataset.repo === repo)
         || buttons[0]
-        || view.querySelector(".empty-state:not(.hidden) button")
-        || document.querySelector(".nav-tab.active");
+        || view.querySelector(".empty:not([hidden]) .button")
+        || document.querySelector("nav [aria-current]");
     target.focus({ preventScroll: true });
 }
 
@@ -226,35 +251,37 @@ function populateLangFilter(repos) {
     select.value = STATE.allLangFilter;
 }
 
-function setPressed(buttons, active) {
-    for (let button of buttons) {
-        button.classList.toggle("active", button === active);
-        button.setAttribute("aria-pressed", button === active);
-    }
-}
-
 // 3. Actions
-function switchTab(tabId) {
-    STATE.activeTab = tabId;
 
-    for (let tab of document.querySelectorAll(".nav-tab")) {
-        tab.classList.toggle("active", tab.dataset.tab === tabId);
-        if (tab.dataset.tab === tabId) tab.setAttribute("aria-current", "page");
-        else tab.removeAttribute("aria-current");
-    }
-    for (let content of document.querySelectorAll(".tab-content")) {
-        content.classList.toggle("active", content.id === "view-" + tabId);
-    }
+// The address decides what is shown: #ranking, #topics/music, #all or #saved.
+function showAddress() {
+    let [tab, topic] = location.hash.slice(1).split("/");
+    if (!TABS.includes(tab)) tab = "ranking";
+    let changed = tab !== STATE.activeTab;
+    $("repoModal").close();
+    STATE.activeTab = tab;
 
-    if (tabId === "trending") setSearch("");
-    if (tabId === "categories") showCategory();
+    for (let link of document.querySelectorAll("nav a")) {
+        if (link.dataset.tab === tab) link.setAttribute("aria-current", "page");
+        else link.removeAttribute("aria-current");
+    }
+    for (let name of TABS) $("view-" + name).hidden = name !== tab;
+
+    if (tab === "ranking") setSearch("");
+    if (tab === "topics") showTopic(topic);
     else renderView();
-    window.scrollTo(0, 0);
+    if (changed) window.scrollTo(0, 0);
 }
 
-function showCategory() {
-    let list = STATE.lists[STATE.activeCategory];
-    if (!list || list.error) loadList(STATE.activeCategory);
+function showTopic(topic) {
+    let chips = [...document.querySelectorAll("#topicChips a")];
+    if (chips.some((chip) => chip.hash === "#topics/" + topic)) STATE.activeTopic = topic;
+    for (let chip of chips) {
+        if (chip.hash === "#topics/" + STATE.activeTopic) chip.setAttribute("aria-current", "true");
+        else chip.removeAttribute("aria-current");
+    }
+    let list = STATE.lists[STATE.activeTopic];
+    if (!list || list.error) loadList(STATE.activeTopic);
     else renderView();
 }
 
@@ -276,34 +303,27 @@ function toggleFavorite(repo) {
     }
 
     if (!saveFavorites()) {
-        showToast("Your browser is not saving data, so this change will be lost when you close the page", "error");
+        showToast("Your browser is not saving data, so this change will be lost when you close the page");
     } else {
-        showToast(wasFav ? "Removed from favorites" : "Added to favorites", wasFav ? "" : "success");
+        showToast(wasFav ? "Removed from Saved" : "Added to Saved");
     }
     renderView();
 }
 
 function openModal(repo) {
     let name = escapeHtml(repo.full_name);
-    let isFav = isFavorite(repo.full_name);
-    let pushed = repo.pushed_at ? "Last pushed: " + new Date(repo.pushed_at).toLocaleDateString(undefined, { dateStyle: "medium" }) : "";
+    let place = places(STATE.lists.ranking.repos).get(repo.full_name);
 
     $("modalContent").innerHTML = `
-        <div class="modal-header-top">
-            <span class="repo-card-lang">${escapeHtml(repo.language)}</span>
-        </div>
-        <h2 class="modal-title" id="modalTitle">${name}</h2>
-        <p class="modal-desc">${escapeHtml(repo.description)}</p>
-        <div class="modal-stats">
-            <div class="modal-stat"><span class="modal-stat-val">★ ${formatNum(repo.stars)}</span><span class="modal-stat-label">Stars</span></div>
-            <div class="modal-stat"><span class="modal-stat-val">⑂ ${formatNum(repo.forks)}</span><span class="modal-stat-label">Forks</span></div>
-            <div class="modal-stat"><span class="modal-stat-val">${formatNum(repo.velocity)}</span><span class="modal-stat-label">Stars/Day</span></div>
-        </div>
-        <p class="modal-meta">${pushed}</p>
-        <div class="modal-actions">
-            <a href="${escapeHtml(repo.html_url)}" target="_blank" rel="noopener noreferrer" class="modal-btn-primary">Open on GitHub ↗</a>
-            <button class="modal-btn-secondary ${isFav ? "active" : ""}" data-action="toggle-fav" data-repo="${name}">${isFav ? "♥ Saved" : "♡ Save"}</button>
-            <button class="modal-btn-secondary" data-action="copy-url" data-repo="${name}">Copy link</button>
+        <h2 id="modalTitle">${name.replace("/", "/<wbr>")}</h2>
+        <p>${escapeHtml(repo.description)}</p>
+        ${repo.created_at ? `<h3>Its sum</h3><p>Created ${dateText(repo.created_at)}.</p>${sumLine(repo)}` : ""}
+        ${place ? `<p>Among the ${STATE.lists.ranking.repos.length} projects compared it is <b>${ordinal(place.day)}</b> by stars per day and <b>${ordinal(place.total)}</b> by total stars.</p>` : ""}
+        <p>Language: ${escapeHtml(repo.language)}. Copied (forked) ${formatNum(repo.forks)} times.${repo.pushed_at ? ` Last updated ${dateText(repo.pushed_at)}.` : ""}</p>
+        <div class="actions">
+            <a href="${escapeHtml(repo.html_url)}" target="_blank" rel="noopener noreferrer" class="button">Open on GitHub</a>
+            ${favButton(repo)}
+            <button type="button" class="button plain" data-action="copy-url" data-repo="${name}">Copy link</button>
         </div>`;
     $("repoModal").dataset.repo = repo.full_name;
     $("repoModal").showModal();
@@ -312,19 +332,19 @@ function openModal(repo) {
 async function copyLink(repo) {
     try {
         await navigator.clipboard.writeText(repo.html_url);
-        showToast("Link copied", "success");
+        showToast("Link copied");
     } catch {
-        showToast("Your browser blocked copying", "error");
+        showToast("Your browser blocked copying");
     }
 }
 
-function showToast(message, type) {
+function showToast(message) {
     let container = $("toastContainer");
     // An open dialog covers the rest of the page, so the message has to be inside it.
     ($("repoModal").open ? $("repoModal") : document.body).append(container);
 
     let toast = document.createElement("div");
-    toast.className = "toast " + type;
+    toast.className = "toast";
     toast.textContent = message;
     container.replaceChildren(toast);
     setTimeout(() => toast.remove(), 3000);
@@ -332,42 +352,40 @@ function showToast(message, type) {
 
 function setTheme(theme) {
     document.documentElement.dataset.theme = theme;
-    $("themeIcon").textContent = theme === "dark" ? "☽" : "☀";
+    $("themeToggle").textContent = theme === "dark" ? "Light" : "Dark";
+    $("themeToggle").setAttribute("aria-label", `Use the ${theme === "dark" ? "light" : "dark"} theme`);
 }
 
 // 4. Events
 setTheme(readStorage("devpulse_theme") === "light" ? "light" : "dark");
-loadList("trending");
+loadList("ranking");
+showAddress();
+
+window.addEventListener("hashchange", showAddress);
 
 $("themeToggle").addEventListener("click", () => {
     setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
     writeStorage("devpulse_theme", document.documentElement.dataset.theme);
 });
 
-for (let tab of document.querySelectorAll(".nav-tab")) {
-    tab.addEventListener("click", () => switchTab(tab.dataset.tab));
-}
-$("logoBtn").addEventListener("click", () => switchTab("trending"));
-$("favNavBtn").addEventListener("click", () => switchTab("favorites"));
-$("exploreBtn").addEventListener("click", () => switchTab("trending"));
+$("skipLink").addEventListener("click", (event) => {
+    event.preventDefault();
+    $("main").focus();
+});
 
 $("globalSearch").addEventListener("input", (event) => {
     STATE.searchQuery = event.target.value;
-    if (STATE.activeTab !== "trending") renderView();
-    else if (STATE.searchQuery.trim() !== "") switchTab("all");
+    if (STATE.activeTab !== "ranking") renderView();
+    else if (STATE.searchQuery.trim() !== "") location.hash = "all";
 });
 
-$("trendingSort").addEventListener("change", (event) => {
-    STATE.trendingSort = event.target.value;
+document.querySelector(".switch").addEventListener("click", (event) => {
+    let button = event.target.closest("button");
+    if (!button) return;
+    STATE.rankBy = button.dataset.sort;
+    for (let one of document.querySelectorAll(".switch button")) one.setAttribute("aria-pressed", one === button);
+    $("tailMeaning").textContent = STATE.rankBy === "velocity" ? "the more stars a day" : "the more stars in total";
     renderView();
-});
-
-$("categoryChips").addEventListener("click", (event) => {
-    let chip = event.target.closest(".chip");
-    if (!chip) return;
-    setPressed(document.querySelectorAll(".chip"), chip);
-    STATE.activeCategory = chip.dataset.category;
-    showCategory();
 });
 
 $("langFilter").addEventListener("change", (event) => {
@@ -380,13 +398,6 @@ $("allSort").addEventListener("change", (event) => {
     renderView();
 });
 
-for (let button of document.querySelectorAll(".vtoggle")) {
-    button.addEventListener("click", () => {
-        $("allRepoGrid").classList.toggle("list-mode", button.id === "listBtn");
-        setPressed(document.querySelectorAll(".vtoggle"), button);
-    });
-}
-
 $("clearFiltersBtn").addEventListener("click", () => {
     setSearch("");
     STATE.allLangFilter = "All";
@@ -396,11 +407,11 @@ $("clearFiltersBtn").addEventListener("click", () => {
 });
 
 $("clearFavsBtn").addEventListener("click", () => {
-    if (!confirm("Remove all " + STATE.favorites.length + " saved repositories?")) return;
+    if (!confirm("Remove all " + STATE.favorites.length + " saved projects?")) return;
     STATE.favorites = [];
     saveFavorites();
     renderView();
-    $("exploreBtn").focus();
+    document.querySelector("#favEmpty a").focus();
 });
 
 $("modalClose").addEventListener("click", () => $("repoModal").close());
@@ -412,7 +423,11 @@ $("repoModal").addEventListener("close", () => {
 });
 
 document.addEventListener("click", (event) => {
-    if (event.target === $("repoModal")) return $("repoModal").close();
+    if (event.target === $("repoModal")) {
+        // The second half of a double-click that opened the window lands here; it must not close it.
+        if (event.detail < 2) $("repoModal").close();
+        return;
+    }
 
     let target = event.target.closest("a, [data-action]");
     let action = target?.dataset.action;
@@ -426,8 +441,8 @@ document.addEventListener("click", (event) => {
         toggleFavorite(repo);
         if ($("repoModal").open) {
             let isFav = isFavorite(repo.full_name);
-            target.classList.toggle("active", isFav);
-            target.textContent = isFav ? "♥ Saved" : "♡ Save";
+            target.setAttribute("aria-pressed", isFav);
+            target.textContent = isFav ? "Saved" : "Save";
         }
     }
 });

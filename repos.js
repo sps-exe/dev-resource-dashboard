@@ -34,11 +34,36 @@ export async function fetchTrending() {
         searchGitHub("stars:>50000", 100),
         searchGitHub("stars:>50000 created:>" + lastYear, 100)
     ]);
-    return uniqueRepos(lists.flat());
+    return { repos: uniqueRepos(lists.flat()), counts: lists.map((list) => list.length) };
+}
+
+// Where each repo stands in both rankings, starting at 1.
+export function places(repos) {
+    let place = new Map(repos.map((repo) => [repo.full_name, {}]));
+    sortRepos(repos, "velocity").forEach((repo, index) => { place.get(repo.full_name).day = index + 1; });
+    sortRepos(repos, "stars-desc").forEach((repo, index) => { place.get(repo.full_name).total = index + 1; });
+    return place;
+}
+
+// The real numbers used to explain the ranking.
+export function howItWorks({ repos, counts }) {
+    let place = places(repos);
+    let topTen = [...place.values()].filter((one) => one.day <= 10);
+    let fastest = sortRepos(repos, "velocity")[0];
+    let biggest = sortRepos(repos, "stars-desc")[0];
+    return {
+        fastest,
+        biggest,
+        repeats: counts[0] + counts[1] - repos.length,
+        fastestTotalPlace: place.get(fastest.full_name).total,
+        biggestDayPlace: place.get(biggest.full_name).day,
+        hiddenByTotal: topTen.filter((one) => one.total > 10).length
+    };
 }
 
 export function makeRepo(item, now = Date.now()) {
-    let days = Math.max(1, (now - new Date(item.created_at)) / DAY);
+    // Whole days, so anyone can check the sum on the page.
+    let days = Math.max(1, Math.round((now - new Date(item.created_at)) / DAY));
     return {
         full_name: item.full_name,
         name: item.name,
@@ -47,7 +72,9 @@ export function makeRepo(item, now = Date.now()) {
         stars: item.stargazers_count,
         forks: item.forks_count,
         language: item.language || "Unknown",
+        days,
         velocity: item.stargazers_count / days,
+        created_at: item.created_at,
         pushed_at: item.pushed_at
     };
 }
@@ -113,6 +140,15 @@ export function formatNum(num) {
     if (num >= 999.5) return (num / 1000).toFixed(1) + "k";
     if (num < 10 && !Number.isInteger(num)) return num.toFixed(1);
     return String(Math.round(num));
+}
+
+export function fullNum(num) {
+    return num < 10 ? formatNum(num) : Math.round(num).toLocaleString("en-US");
+}
+
+export function ordinal(num) {
+    let ending = num % 100 > 10 && num % 100 < 14 ? "th" : { 1: "st", 2: "nd", 3: "rd" }[num % 10] || "th";
+    return num + ending;
 }
 
 export function escapeHtml(text) {

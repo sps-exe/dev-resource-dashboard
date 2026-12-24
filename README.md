@@ -1,39 +1,42 @@
 # DevPulse
 
-Ranks popular GitHub projects by the average number of stars they gain per day, so newer projects that are growing fast are not hidden behind older ones with bigger totals.
+Shows which popular GitHub projects are growing fastest, by dividing each project's stars by its age.
 
 **Try it: https://sps-exe.github.io/dev-resource-dashboard/** (no account or key needed)
 
-![The DevPulse home page, with the three projects that gain the most stars per day in the first row](docs/app.webp)
+![Ten yellow comets on an evening sky, one for each project; the longest tail belongs to the project with the most stars per day](docs/app.webp)
 
-*Real GitHub data from 23 December 2026.*
+*Real GitHub data from 24 December 2026.*
 
 ## Why
 
-Sorting GitHub by total stars favours projects that have been around for years. Dividing the total by the project's age gives a different and more current picture.
+GitHub ranks projects by total stars, which gives old projects a head start. Stars divided by age shows the young ones that are catching up.
 
 ## What it does
 
-- Shows the top 30 projects by stars per day, total stars or latest update
-- Lists the most-starred projects for eight GitHub topics: AI, gaming, design, data, security, finance, maps and music
-- Searches everything loaded so far by name, owner, description or language
-- Saves favorites in your browser, with no sign-up
-- Has a dark and a light theme, and works on phones and with a keyboard
+- Draws the ten fastest-growing projects as comets: the longer the tail, the more stars a day. Places 11 to 30 follow below
+- Switches between stars per day and total stars, and says how many places each project moves
+- Explains the ranking with the real numbers of two projects, and shows the sum for any project you choose
+- Lists the most-starred projects for eight topics, and searches everything loaded so far
+- Saves projects in your browser, with no sign-up
+- Every view has its own address, so Back, reload and shared links work
+- Dark and light theme, phones and keyboard
 
 ## How it works
 
 1. The browser asks the [GitHub search API](https://docs.github.com/en/rest/search/search#search-repositories) for two lists of projects with more than 50,000 stars: the 100 most starred of all time, and the 100 most starred created in the past year.
 2. The lists are joined and repeats are removed.
-3. Each project's total stars are divided by the days since it was created. The 30 highest are shown.
+3. Total stars are divided by the whole days since the project was created, and the answers are sorted.
 
-There is no server and no build step. It is plain HTML, CSS and JavaScript.
+It is plain HTML, CSS and JavaScript, with no server and no libraries.
 
 | File | Purpose |
 | --- | --- |
-| `repos.js` | GitHub requests, stars per day, search, sorting and reading saved favorites |
-| `app.js` | The page: tabs, cards, the details window and buttons |
+| `repos.js` | GitHub requests, stars per day, places, search, sorting, reading saved projects |
+| `app.js` | The page: views, rows, details window and buttons |
 | `style.css` | Layout and both themes |
-| `tests/` | Tests for `repos.js` |
+| `build.js` | Joins everything into one file for publishing, so a cached page never meets newer code |
+| `tests/` | Tests for `repos.js` and the build |
 
 ## Run it locally
 
@@ -52,9 +55,10 @@ Run the tests with `npm test`. They also run before every deploy.
 - Stars per day is an average over the project's whole life. It does not show what happened this week.
 - Stars are counted as GitHub reports them, including any that were bought or automated.
 - GitHub allows about 10 searches a minute without an account. Opening the page uses two and each new topic uses one. If you reach the limit, the page says how long to wait.
+- Places are counted among the projects compared (about 150), so a project with fewer than 50,000 stars never appears.
 - Search covers the projects already loaded, not all of GitHub.
-- A saved favorite keeps the numbers from the last time it was loaded.
+- A saved project keeps the numbers from the last time it was loaded.
 
 ## License
 
-MIT
+MIT, see [LICENSE](LICENSE). The Bricolage Grotesque font is under the [SIL Open Font License](fonts/OFL.txt).
